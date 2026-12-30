@@ -13,6 +13,8 @@ iframe{width:100%;height:60vh;border:0;border-radius:10px;background:#fff}
 #stage.full{position:fixed;inset:0;z-index:9;border-radius:0;border:0;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);background:#000;display:flex;flex-direction:column}
 #stage.full iframe{flex:1;height:auto}#stage.full .hide{display:none}
 #status{font-size:14px;color:#aab2a5;min-height:20px}dialog{background:#171d15;color:inherit;border:1px solid #fff3;border-radius:16px;width:min(92vw,440px)}
+.steps{display:flex;gap:4px}.steps span{flex:1;text-align:center;font-size:12px;padding:6px 0;border-radius:8px;background:#222a1f;color:#7d857a}.steps span.on{background:#ffbd3f;color:#251900;font-weight:800}.steps span.done{color:#9fd88a}
+.tabs button.on{border-color:#ffbd3f;color:#ffbd3f}#code{font:13px ui-monospace,monospace;min-height:55vh;white-space:pre;overflow:auto}.item{border:1px solid #fff2;border-radius:10px;padding:8px;display:grid;gap:6px}[hidden]{display:none!important}#stage.full .pane:not(#gamePane){display:none}
 </style></head><body>
 <div id="boot" style="color:#ff8a80;padding:0 16px"></div><script>addEventListener("error",e=>{document.getElementById("boot").textContent="오류: "+(e.message||"파일을 못 불러옴 "+(e.target.src||""))},true)</script>
 <header>🥭 mango1 <button id="set" style="width:auto">⚙ 설정</button></header>
@@ -25,15 +27,20 @@ iframe{width:100%;height:60vh;border:0;border-radius:10px;background:#fff}
 <textarea id="plan" aria-label="기획서" style="min-height:220px" hidden></textarea>
 <div class="row" id="ex"><button>점프</button><button>슈팅</button><button>키우기</button></div>
 <button class="p" id="make">게임 만들기</button>
+<div class="steps" id="steps" hidden><span>기획</span><span>코드</span><span>시험</span><span>수정</span><span>완성</span></div>
 <div id="status" role="status"></div>
 <pre id="report" style="white-space:pre-wrap;font-size:13px;margin:0" hidden></pre>
 <button id="testBtn">🧪 테스트만 하기 (AI 사용 안 함)</button>
 <button id="fix" hidden>🛠 게임 오류 고치기</button><button id="polish">✨ 더 재미있게 다듬기</button>
 <div class="row"><button id="undo">되돌리기</button><button id="share">내보내기</button><button id="del">삭제</button></div>
 </section>
-<section id="stage"><div class="row"><button id="full">전체 화면</button><button id="restart">다시 시작</button></div>
-<iframe id="view" sandbox="allow-scripts allow-pointer-lock"></iframe>
-<details class="hide"><summary>코드 보기·편집</summary><textarea id="code" spellcheck="false"></textarea></details></section></main>
+<section id="stage"><div class="row tabs hide"><button data-tab="game" class="on">게임</button><button data-tab="code">코드</button><button data-tab="files">프로젝트</button></div>
+<div class="pane" id="gamePane"><div class="row"><button id="full">전체 화면</button><button id="restart">다시 시작</button></div><p></p>
+<iframe id="view" sandbox="allow-scripts allow-pointer-lock"></iframe></div>
+<div class="pane" id="codePane" hidden><div class="row" id="parts" style="overflow-x:auto"></div><div class="row"><input id="find" placeholder="코드에서 찾기" autocapitalize="off"><button id="next" style="width:auto;white-space:nowrap">다음</button></div>
+<textarea id="code" spellcheck="false" autocapitalize="off" autocorrect="off"></textarea><button class="p" id="apply">수정 적용</button></div>
+<div class="pane" id="filesPane" hidden></div>
+</section></main>
 <dialog id="dlg"><p>OpenRouter API 키 (이 기기에만 저장)</p><input id="key" type="password" placeholder="sk-or-v1-...">
 <p>모델</p><input id="model"><p></p><p>기획 모델 (비우면 위 모델 사용)</p><input id="planModel">
 <p>자동 수정 최대 횟수</p><select id="fixes"><option>0</option><option>1</option><option>2</option><option>3</option></select>
@@ -48,6 +55,8 @@ const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{retur
 const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{status('저장 공간이 부족해요. 내보낸 뒤 오래된 게임을 지워 주세요.')}};
 let ctl=null,gameError='',games=load('games',[]),cur=null,busy=false;
 const status=t=>$('#status').textContent=t;
+const stepAt=n=>{$('#steps').hidden=n<0;[...$('#steps').children].forEach((e,i)=>e.className=i==n?'on':i<n?'done':'')};
+const stepOf=t=>/기획/.test(t)?0:/수정|검토|고치/.test(t)?3:/시험|검사/.test(t)?2:1;
 const WELCOME='<meta name="viewport" content="width=device-width"><body style="font-family:system-ui;text-align:center;padding:40px">🥭<p>만들고 싶은 게임을 적어 주세요.</p>';
 function run(){gameError='';$('#fix').hidden=true;$('#view').srcdoc=playable(cur?cur.code:WELCOME)}
 addEventListener('message',e=>{if(e.source!==$('#view').contentWindow||!e.data?.mangoError||!cur)return;gameError=String(e.data.mangoError).slice(0,300);$('#fix').hidden=false});
@@ -74,19 +83,21 @@ async function make(preset,planOnly){
  try{
   const opts={fixes:+load('fixes','2'),plan,genre:$('#genre').value,planModel:load('planModel',''),key,model:load('model','openrouter/free'),fallback:load('fallback','openrouter/free'),signal:ctl.signal,
    notice:t=>{phase=t;chars=0;tick()},usage:(t,c)=>{tokens+=t;cost+=c;const u=load('usage',{t:0,c:0});save('usage',{t:u.t+t,c:u.c+c})},
-   step:t=>{phase=t;chars=0;tick()},progress:(n,m)=>{chars=n;used=m||used}};
-  if(planOnly){phase='기획 중';tick();const text=await makePlan(req,target?.code,opts);
+   step:t=>{phase=t;chars=0;stepAt(stepOf(t));tick()},progress:(n,m)=>{chars=n;used=m||used}};
+  if(planOnly){phase='기획 중';stepAt(0);tick();const text=await makePlan(req,target?.code,opts);
    if(ctl.signal.aborted)throw new DOMException('','AbortError');
    $('#plan').value=text;$('#plan').hidden=false;planned=true;msg='기획서를 확인하고 고친 뒤 아래 만들기 버튼을 눌러 주세요.'}
   else{
+  stepAt(1);
   const{code,errors,report}=await buildGame(req,target?.code,dim,!!$('#mode').value,opts);
   if(ctl.signal.aborted)throw new DOMException('','AbortError');
   if(target){target.prev=target.code;target.code=code;cur=target}else{cur={id:String(Date.now()),name:req.slice(0,24),code,dim};games.unshift(cur)}
   msg=errors.length?'만들었지만 오류가 남아 있어요. 고치기 버튼을 눌러 보세요.':'완성! 아래에서 해 보세요.';
+  if(plan)cur.plan=plan;cur.report=report;cur.at=Date.now();stepAt(4);
   save('games',games);$('#report').textContent=report;$('#report').hidden=false;if(!preset){$('#prompt').value='';$('#plan').value='';$('#plan').hidden=true}
   }
  }catch(e){msg=e.name=='AbortError'?'취소했어요.':'실패: '+e.message}
- finally{clearInterval(timer);busy=false;lockIds.forEach(i=>$(i).disabled=false);lock?.release();status(msg+(tokens?` (${tokens.toLocaleString()} 토큰 · $${cost.toFixed(4)})`:''));
+ finally{clearInterval(timer);busy=false;lockIds.forEach(i=>$(i).disabled=false);lock?.release();if(planned||!/완성|만들었지만/.test(msg))stepAt(-1);status(msg+(tokens?` (${tokens.toLocaleString()} 토큰 · $${cost.toFixed(4)})`:''));
   if(planned||msg.startsWith('실패')||msg=='취소했어요.'){$('#make').textContent=cur?'이 게임 수정하기':'게임 만들기';$('#dim').disabled=!!cur;$('#del').disabled=!cur;$('#undo').disabled=!cur?.prev}
   else{show();$('#stage').scrollIntoView({behavior:'smooth'})}}
 }
@@ -111,7 +122,21 @@ $('#share').onclick=async()=>{const f=new File([cur.code.replace('<!--MANGO3D-->
  const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
 $('#full').onclick=()=>{const on=$('#stage').classList.toggle('full');$('#full').textContent=on?'닫기':'전체 화면'};
 $('#restart').onclick=run;
-$('#code').onchange=e=>{if(!cur||busy)return;cur.prev=cur.code;cur.code=e.target.value;save('games',games);show()};
+$('#apply').onclick=()=>{if(busy)return;if(!cur)return status('먼저 게임을 만들거나 골라 주세요.');if($('#code').value==cur.code)return status('바뀐 내용이 없어요.');cur.prev=cur.code;cur.code=$('#code').value;cur.at=Date.now();save('games',games);show();tab('game');status('수정한 코드를 적용했어요. 되돌리기도 가능해요.')};
+const jump=(from,len)=>{const c=$('#code');c.focus();c.setSelectionRange(from,from+len);c.scrollTop=Math.max(0,c.value.slice(0,from).split('\n').length-4)*(parseFloat(getComputedStyle(c).lineHeight)||17)};
+$('#next').onclick=()=>{const q=$('#find').value,c=$('#code');if(!q)return;let i=c.value.indexOf(q,c.selectionEnd);if(i<0)i=c.value.indexOf(q);i<0?status('찾는 글자가 없어요.'):jump(i,q.length)};
+function el(tag,text,click){const e=document.createElement(tag);e.textContent=text;if(click)e.onclick=click;return e}
+function parts(){$('#parts').replaceChildren(...[['HTML','<body'],['스타일','<style'],['스크립트','<script']].map(([n,k])=>el('button',n,()=>{const i=$('#code').value.indexOf(k);i<0?status(n+' 부분이 없어요.'):jump(i,k.length)})))}
+function files(){const box=$('#filesPane');box.replaceChildren();if(!games.length)return box.append(el('p','저장한 게임이 없어요.'));
+ for(const g of games){const d=el('div',''),name=document.createElement('input'),row=el('div','');d.className='item';row.className='row';name.value=g.name;name.setAttribute('aria-label','게임 이름');
+  name.onchange=()=>{if(busy)return;g.name=name.value.trim()||g.name;save('games',games);show()};
+  row.append(el('button','열기',()=>{if(busy)return;cur=g;show();tab('game')}),el('button','복제',()=>{if(busy)return;games.unshift({...g,id:String(Date.now()),name:g.name+' 복사본'});save('games',games);show();files()}));
+  d.append(name,el('small',`${g.dim=='3d'?'3D':'2D'} · ${Math.ceil(g.code.length/1024)}KB${g.at?' · '+new Date(g.at).toLocaleDateString('ko-KR'):''}`),row);
+  for(const[t,v]of[['기획서',g.plan],['시험 결과',g.report]])if(v){const x=el('details',''),pre=el('pre',v);pre.style.whiteSpace='pre-wrap';x.append(el('summary',t),pre);d.append(x)}
+  box.append(d)}}
+function tab(n){document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('on',b.dataset.tab==n));for(const k of['game','code','files'])$('#'+k+'Pane').hidden=k!=n;if(n=='files')files();if(n=='code')parts()}
+document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>tab(b.dataset.tab));
+$('#games').addEventListener('change',()=>{stepAt(-1);if(!$('#filesPane').hidden)files()});
 $('#set').onclick=()=>{$('#key').value=load('key','');$('#model').value=load('model','openrouter/free');$('#fallback').value=load('fallback','openrouter/free');$('#planModel').value=load('planModel','');$('#fixes').value=load('fixes','2');const u=load('usage',{t:0,c:0});$('#usage').textContent=`누적 사용량: ${u.t.toLocaleString()} 토큰 · $${u.c.toFixed(4)}`;$('#dlg').showModal()};
 $('#ok').onclick=()=>{save('key',$('#key').value.trim());save('model',$('#model').value.trim()||'openrouter/free');save('fallback',$('#fallback').value.trim());save('planModel',$('#planModel').value.trim());save('fixes',$('#fixes').value);$('#dlg').close();status('설정을 저장했어요.')};
 const deliver=async f=>{if(navigator.canShare?.({files:[f]}))return navigator.share({files:[f]}).catch(()=>{});
