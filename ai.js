@@ -16,7 +16,11 @@ M3D.physics(mesh,dt,바닥높이)  // mesh.vy 중력 적용, 바닥에 닿으면
 M3D.hit(a,b)  // 충돌 여부
 g.follow(mesh)  // 3인칭 카메라
 g.loop(dt=>{ ... })  // 매 프레임, 렌더 자동
-캐릭터는 도형 여러 개를 THREE.Group으로 조합한다.`;
+const p=M3D.character({color}) // 사람 캐릭터(발 위치가 y). p.anim('idle'|'run'|'jump'|'swing')
+const r=M3D.robot() // 3D 로봇 모델, 같은 anim 사용. 애니메이션은 loop가 자동 갱신
+M3D.solid(mesh) 로 벽을 등록하고 매 프레임 M3D.collide(p)
+M3D.burst(position,color) // 파티클
+사람은 도형을 직접 만들지 말고 M3D.character를 쓴다. 이동할 때 run, 멈추면 idle, 이동 방향으로 rotation.y를 돌린다.`;
 function extract(t){const a=t.search(/<!doctype html|<html/i),b=t.toLowerCase().lastIndexOf('</html>');return a>=0&&b>a?t.slice(a,b+7):null}
 // 실패하면 한 번 더, 그래도 안 되면 대체 모델
 async function ask(system,user,o){
