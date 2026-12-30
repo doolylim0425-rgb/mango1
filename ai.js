@@ -18,16 +18,27 @@ g.follow(mesh)  // 3인칭 카메라
 g.loop(dt=>{ ... })  // 매 프레임, 렌더 자동
 캐릭터는 도형 여러 개를 THREE.Group으로 조합한다.`;
 function extract(t){const a=t.search(/<!doctype html|<html/i),b=t.toLowerCase().lastIndexOf('</html>');return a>=0&&b>a?t.slice(a,b+7):null}
+// 실패하면 한 번 더, 그래도 안 되면 대체 모델
 async function ask(system,user,o){
+ const tries=[o.model,o.model,o.fallback].filter(Boolean);let last;
+ for(let i=0;i<tries.length;i++){
+  try{const out=await request(system,user,o,tries[i]);if(!out)throw Error('빈 응답이 왔어요.');return out}
+  catch(e){if(o.signal.aborted||[401,402].includes(e.status))throw e;last=e;
+   if(i<tries.length-1){o.notice(tries[i+1]==tries[i]?'다시 시도 중':'대체 모델로 시도 중');await new Promise(r=>setTimeout(r,2000));if(o.signal.aborted)throw new DOMException('','AbortError')}}
+ }
+ throw last;
+}
+async function request(system,user,o,model){
  const r=await fetch('https://openrouter.ai/api/v1/chat/completions',{method:'POST',signal:o.signal,headers:{Authorization:'Bearer '+o.key,'Content-Type':'application/json'},
-  body:JSON.stringify({model:o.model,stream:true,max_tokens:16000,messages:[{role:'system',content:system},{role:'user',content:user}]})});
- if(!r.ok){const e=await r.json().catch(()=>({}));throw Error(r.status==429?'사용 한도에 걸렸어요. 잠시 뒤 다시 시도해 주세요.':r.status==401?'API 키를 확인해 주세요.':r.status==402?'크레딧이 부족해요.':e.error?.message||'오류 '+r.status)}
+  body:JSON.stringify({model,stream:true,usage:{include:true},max_tokens:16000,messages:[{role:'system',content:system},{role:'user',content:user}]})});
+ if(!r.ok){const e=await r.json().catch(()=>({}));throw Object.assign(Error(r.status==429?'사용 한도에 걸렸어요. 잠시 뒤 다시 시도해 주세요.':r.status==401?'API 키를 확인해 주세요.':r.status==402?'크레딧이 부족해요.':e.error?.message||'오류 '+r.status),{status:r.status})}
  const rd=r.body.getReader(),dec=new TextDecoder();let buf='',out='';
  for(;;){const{done,value}=await rd.read();if(done)break;
   buf+=dec.decode(value,{stream:true});const lines=buf.split('\n');buf=lines.pop();
   for(const l of lines){if(!l.startsWith('data: ')||l.includes('[DONE]'))continue;
    let j;try{j=JSON.parse(l.slice(6))}catch{continue}
    if(j.error)throw Error(j.error.message);
+   if(j.usage)o.usage(j.usage.total_tokens||0,j.usage.cost||0);
    out+=j.choices?.[0]?.delta?.content||'';o.progress(out.length,j.model)}}
  return out;
 }

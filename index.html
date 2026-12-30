@@ -14,6 +14,7 @@ iframe{width:100%;height:60vh;border:0;border-radius:10px;background:#fff}
 #stage.full iframe{flex:1;height:auto}#stage.full .hide{display:none}
 #status{font-size:14px;color:#aab2a5;min-height:20px}dialog{background:#171d15;color:inherit;border:1px solid #fff3;border-radius:16px;width:min(92vw,440px)}
 </style></head><body>
+<div id="boot" style="color:#ff8a80;padding:0 16px"></div><script>addEventListener("error",e=>{document.getElementById("boot").textContent="오류: "+(e.message||"파일을 못 불러옴 "+(e.target.src||""))},true)</script>
 <header>🥭 mango1 <button id="set" style="width:auto">⚙ 설정</button></header>
 <main><section>
 <select id="games" aria-label="내 게임"></select>
@@ -29,7 +30,10 @@ iframe{width:100%;height:60vh;border:0;border-radius:10px;background:#fff}
 <iframe id="view" sandbox="allow-scripts allow-pointer-lock"></iframe>
 <details class="hide"><summary>코드 보기·편집</summary><textarea id="code" spellcheck="false"></textarea></details></section></main>
 <dialog id="dlg"><p>OpenRouter API 키 (이 기기에만 저장)</p><input id="key" type="password" placeholder="sk-or-v1-...">
-<p>모델</p><input id="model"><p></p><button class="p" id="ok">저장</button></dialog>
+<p>모델</p><input id="model"><p></p><p>대체 모델 (실패할 때 사용, 유료 모델을 적으면 요금 발생)</p><input id="fallback">
+<p id="usage"></p><button class="p" id="ok">저장</button><p></p>
+<div class="row"><button id="backup">백업</button><button id="restore">복원</button></div><p></p>
+<button id="test3d">3D 작동 확인 (AI 사용 안 함)</button><input id="file" type="file" accept=".json,application/json" hidden></dialog>
 <script src="engine3d.js"></script><script src="check.js"></script><script src="ai.js"></script>
 <script>
 const $=s=>document.querySelector(s);
@@ -55,19 +59,20 @@ async function make(preset){
  if(!key)return $('#dlg').showModal();
  const target=cur,dim=target?target.dim||'2d':$('#dim').value;busy=true;ctl=new AbortController();
  const lockIds=['#games','#del','#undo','#polish','#fix','#dim','#mode'];lockIds.forEach(i=>$(i).disabled=true);$('#make').textContent='■ 취소';
- const t0=Date.now();let used='',chars=0,phase='';
+ const t0=Date.now();let used='',chars=0,phase='',tokens=0,cost=0;
  const tick=()=>status(`${phase} · ${Math.round((Date.now()-t0)/1000)}초 · ${chars.toLocaleString()}자${used?' · '+used:''}`);const timer=setInterval(tick,1000);
  let lock;try{lock=await navigator.wakeLock?.request('screen')}catch{}
  let msg;
  try{
-  const{code,errors}=await buildGame(req,target?.code,dim,!!$('#mode').value,{key,model:load('model','openrouter/free'),signal:ctl.signal,
+  const{code,errors}=await buildGame(req,target?.code,dim,!!$('#mode').value,{key,model:load('model','openrouter/free'),fallback:load('fallback','openrouter/free'),signal:ctl.signal,
+   notice:t=>{phase=t;chars=0;tick()},usage:(t,c)=>{tokens+=t;cost+=c;const u=load('usage',{t:0,c:0});save('usage',{t:u.t+t,c:u.c+c})},
    step:t=>{phase=t;chars=0;tick()},progress:(n,m)=>{chars=n;used=m||used}});
   if(ctl.signal.aborted)throw new DOMException('','AbortError');
   if(target){target.prev=target.code;target.code=code;cur=target}else{cur={id:String(Date.now()),name:req.slice(0,24),code,dim};games.unshift(cur)}
   msg=errors.length?'만들었지만 오류가 남아 있어요. 고치기 버튼을 눌러 보세요.':'완성! 아래에서 해 보세요.';
   save('games',games);if(!preset)$('#prompt').value='';
  }catch(e){msg=e.name=='AbortError'?'취소했어요.':'실패: '+e.message}
- finally{clearInterval(timer);busy=false;lockIds.forEach(i=>$(i).disabled=false);lock?.release();status(msg);
+ finally{clearInterval(timer);busy=false;lockIds.forEach(i=>$(i).disabled=false);lock?.release();status(msg+(tokens?` (${tokens.toLocaleString()} 토큰 · $${cost.toFixed(4)})`:''));
   if(msg.startsWith('실패')||msg=='취소했어요.'){$('#make').textContent=cur?'이 게임 수정하기':'게임 만들기';$('#dim').disabled=!!cur;$('#del').disabled=!cur;$('#undo').disabled=!cur?.prev}
   else{show();$('#stage').scrollIntoView({behavior:'smooth'})}}
 }
@@ -85,8 +90,18 @@ $('#share').onclick=async()=>{const f=new File([cur.code.replace('<!--MANGO3D-->
 $('#full').onclick=()=>{const on=$('#stage').classList.toggle('full');$('#full').textContent=on?'닫기':'전체 화면'};
 $('#restart').onclick=run;
 $('#code').onchange=e=>{if(!cur||busy)return;cur.prev=cur.code;cur.code=e.target.value;save('games',games);show()};
-$('#set').onclick=()=>{$('#key').value=load('key','');$('#model').value=load('model','openrouter/free');$('#dlg').showModal()};
-$('#ok').onclick=()=>{save('key',$('#key').value.trim());save('model',$('#model').value.trim()||'openrouter/free');$('#dlg').close();status('설정을 저장했어요.')};
+$('#set').onclick=()=>{$('#key').value=load('key','');$('#model').value=load('model','openrouter/free');$('#fallback').value=load('fallback','openrouter/free');const u=load('usage',{t:0,c:0});$('#usage').textContent=`누적 사용량: ${u.t.toLocaleString()} 토큰 · $${u.c.toFixed(4)}`;$('#dlg').showModal()};
+$('#ok').onclick=()=>{save('key',$('#key').value.trim());save('model',$('#model').value.trim()||'openrouter/free');save('fallback',$('#fallback').value.trim());$('#dlg').close();status('설정을 저장했어요.')};
+const deliver=async f=>{if(navigator.canShare?.({files:[f]}))return navigator.share({files:[f]}).catch(()=>{});
+ const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
+$('#backup').onclick=()=>deliver(new File([JSON.stringify({games})],'mango1-backup.json',{type:'application/json'}));
+$('#restore').onclick=()=>$('#file').click();
+$('#file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f||busy)return;
+ try{const list=JSON.parse(await f.text()).games.filter(g=>g&&typeof g.id=='string'&&typeof g.name=='string'&&typeof g.code=='string');
+  const have=new Set(games.map(g=>g.id)),add=list.filter(g=>!have.has(g.id));games.push(...add);save('games',games);$('#dlg').close();show();status(`게임 ${add.length}개를 복원했어요.`)}
+ catch{$('#dlg').close();status('백업 파일을 읽지 못했어요.')}};
+const SAMPLE='<!doctype html><html><head><!--MANGO3D--></head><body><script>const g=M3D.create();M3D.ground(30,0x55aa55);const p=M3D.box(1,1,1,0xff8800);M3D.sphere(1,0x3366ff).position.set(3,1,-3);g.loop(dt=>{p.position.x+=g.input.x*6*dt;p.position.z-=g.input.y*6*dt;if(g.input.jump&&p.position.y<=.5)p.vy=9;M3D.physics(p,dt,.5);g.follow(p)})<\/script></body></html>';
+$('#test3d').onclick=()=>{$('#dlg').close();$('#fix').hidden=true;$('#view').srcdoc=playable(SAMPLE);$('#stage').scrollIntoView();status('초록 바닥과 주황 상자가 보이면 3D 정상이에요. 끌면 이동, 탭하면 점프.')};
 show();
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script></body></html>
