@@ -64,12 +64,17 @@ async function buildGame(request,old,dim,careful,o){
  o.step(careful?'2/3 만드는 중':'만드는 중');
  let code=extract(await ask(sys,(old?`현재 게임:\n${old}\n\n수정 요청(나머지 기능은 유지): ${request}`:request)+(plan?`\n\n기획:\n${plan}`:''),o));
  if(!code)throw Error('완성된 게임을 받지 못했어요. 더 간단하게 요청해 보세요.');
- o.step('검사 중');let errors=await check(code);
- if(careful||errors.length){
-  o.step(careful?'3/3 검토 중':'오류 고치는 중');
-  try{const next=extract(await ask(sys,`요청: ${request}\n\n아래 게임을 검토해 버그, 조작 문제, 빠진 기능을 고친 전체 HTML을 출력해.\n발견된 오류: ${errors.join(' / ')||'자동 검사에서는 없음'}\n\n${code}`,o));
-   if(next){const e2=await check(next);if(e2.length<=errors.length){code=next;errors=e2}}
+ const started=Date.now();
+ o.step('자동 시험 중');let result=await check(code),tries=0;
+ const score=r=>r.errors.length*10+r.warnings.length;
+ const improve=async label=>{
+  o.step(label);
+  try{const next=extract(await ask(sys,`요청: ${request}\n\n아래 게임의 버그, 조작 문제, 빠진 기능을 고친 전체 HTML을 출력해.\n자동 시험 오류: ${result.errors.join(' / ')||'없음'}\n경고: ${result.warnings.join(' / ')||'없음'}\n\n${code}`,o));
+   if(next){o.step('다시 시험 중');const r=await check(next);if(score(r)<=score(result)){code=next;result=r}}
   }catch(e){if(e.name=='AbortError')throw e}
- }
- return{code,errors};
+ };
+ if(careful)await improve('3/3 검토 중');
+ // 횟수와 시간(5분) 제한
+ while(result.errors.length&&tries<o.fixes&&Date.now()-started<300000&&!o.signal.aborted)await improve(`자동 수정 ${++tries}/${o.fixes}`);
+ return{code,errors:result.errors,report:result.report+`\n자동 수정 ${tries}회`};
 }
