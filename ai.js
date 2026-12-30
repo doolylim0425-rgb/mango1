@@ -42,10 +42,21 @@ async function request(system,user,o,model){
    out+=j.choices?.[0]?.delta?.content||'';o.progress(out.length,j.model)}}
  return out;
 }
+const GENRES={
+ baseball:'야구 육성: 능력치(타격·주루·수비·체력), 훈련 선택과 체력 소모, 타이밍 터치 타격, 시즌 일정과 순위, 성장 화면.',
+ platform:'플랫폼: 좌우 이동과 점프(화면 버튼), 발판과 함정, 적, 수집품, 3개 이상 스테이지, 체크포인트.',
+ racing:'레이싱: 좌우 조향과 가속·브레이크, 코스, 상대 차량, 충돌 감속, 부스트, 랩 타임과 순위.'};
+const withGenre=(request,o)=>request+(GENRES[o.genre]?`\n\n장르 지침(${GENRES[o.genre]})`:'');
+function makePlan(request,old,o){
+ const sys='너는 게임 기획자다. 코드 없이 한국어 기획서를 800자 안으로 쓴다. 항목: 제목, 목표, 조작, 핵심 규칙, 캐릭터와 맵, 진행과 난이도, 화면 구성. 마크다운 기호는 쓰지 않는다.';
+ const q=withGenre(request,o);
+ return ask(sys,old?`기존 게임 코드:\n${old}\n\n수정 요청: ${q}`:q,{...o,model:o.planModel||o.model});
+}
 async function buildGame(request,old,dim,careful,o){
  const sys=RULES+(dim=='3d'?RULES3D:'');
- let plan='';
- if(careful){o.step('1/3 기획 중');plan=await ask('너는 게임 기획자다. 코드 없이 조작, 규칙, 화면 구성, 난이도, 재미 요소를 500자 안으로 정리한다.',old?`기존 게임 코드:\n${old}\n\n수정 요청: ${request}`:request,o)}
+ let plan=o.plan||'';
+ if(careful&&!plan){o.step('1/3 기획 중');plan=await makePlan(request,old,o)}
+ request=withGenre(request,o);
  o.step(careful?'2/3 만드는 중':'만드는 중');
  let code=extract(await ask(sys,(old?`현재 게임:\n${old}\n\n수정 요청(나머지 기능은 유지): ${request}`:request)+(plan?`\n\n기획:\n${plan}`:''),o));
  if(!code)throw Error('완성된 게임을 받지 못했어요. 더 간단하게 요청해 보세요.');
