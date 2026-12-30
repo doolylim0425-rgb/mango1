@@ -33,9 +33,9 @@ async function ask(system,user,o){
  throw last;
 }
 async function request(system,user,o,model){
- const r=await fetch('https://openrouter.ai/api/v1/chat/completions',{method:'POST',signal:o.signal,headers:{Authorization:'Bearer '+o.key,'Content-Type':'application/json'},
+ const r=await fetch(SERVER?SERVER.replace(/\/$/,'')+'/chat':'https://openrouter.ai/api/v1/chat/completions',{method:'POST',signal:o.signal,headers:{Authorization:'Bearer '+o.key,'Content-Type':'application/json'},
   body:JSON.stringify({model,stream:true,usage:{include:true},max_tokens:16000,messages:[{role:'system',content:system},{role:'user',content:user}]})});
- if(!r.ok){const e=await r.json().catch(()=>({}));throw Object.assign(Error(r.status==429?'사용 한도에 걸렸어요. 잠시 뒤 다시 시도해 주세요.':r.status==401?'API 키를 확인해 주세요.':r.status==402?'크레딧이 부족해요.':e.error?.message||'오류 '+r.status),{status:r.status})}
+ if(!r.ok){const e=await r.json().catch(()=>({}));throw Object.assign(Error(SERVER&&e.error?.message?e.error.message:r.status==429?'사용 한도에 걸렸어요. 잠시 뒤 다시 시도해 주세요.':r.status==401?'API 키를 확인해 주세요.':r.status==402?'크레딧이 부족해요.':e.error?.message||'오류 '+r.status),{status:r.status})}
  const rd=r.body.getReader(),dec=new TextDecoder();let buf='',out='';
  for(;;){const{done,value}=await rd.read();if(done)break;
   buf+=dec.decode(value,{stream:true});const lines=buf.split('\n');buf=lines.pop();

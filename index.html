@@ -44,14 +44,14 @@ iframe{width:100%;height:60vh;border:0;border-radius:10px;background:#fff}
 <textarea id="code" spellcheck="false" autocapitalize="off" autocorrect="off"></textarea><button class="p" id="apply">수정 적용</button></div>
 <div class="pane" id="filesPane" hidden></div>
 </section></main>
-<dialog id="dlg"><p>OpenRouter API 키 (이 기기에만 저장)</p><input id="key" type="password" placeholder="sk-or-v1-...">
+<dialog id="dlg"><div id="dev" hidden><p>OpenRouter API 키 (이 기기에만 저장)</p><input id="key" type="password" placeholder="sk-or-v1-...">
 <p>모델</p><input id="model"><p></p><p>기획 모델 (비우면 위 모델 사용)</p><input id="planModel">
 <p>자동 수정 최대 횟수</p><select id="fixes"><option>0</option><option>1</option><option>2</option><option>3</option></select>
 <p>대체 모델 (실패할 때 사용, 유료 모델을 적으면 요금 발생)</p><input id="fallback">
-<p id="usage"></p><button class="p" id="ok">저장</button><p></p>
+<p id="usage"></p><button class="p" id="ok">저장</button></div><p></p><button id="close">닫기</button><p></p>
 <div class="row"><button id="backup">백업</button><button id="restore">복원</button></div><p></p>
 <button id="test3d">3D 작동 확인 (AI 사용 안 함)</button><p></p><button id="logout">로그아웃</button><input id="file" type="file" accept=".json,application/json" hidden></dialog>
-<script src="engine3d.js"></script><script src="check.js"></script><script src="ai.js"></script>
+<script src="config.js"></script><script src="engine3d.js"></script><script src="check.js"></script><script src="ai.js"></script>
 <script>
 const $=s=>document.querySelector(s);
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
@@ -73,9 +73,9 @@ function show(){
 }
 async function make(preset,planOnly){
  if(busy)return;
- const req=preset||$('#prompt').value.trim(),key=load('key','');
+ const req=preset||$('#prompt').value.trim(),key=SERVER?'server':load('key','');
  if(!req)return status('만들 게임이나 고칠 점을 적어 주세요.');
- if(!key)return $('#dlg').showModal();
+ if(!key){if(localStorage.getItem('dev'))return $('#dlg').showModal();return status('AI 연결이 아직 준비되지 않았어요.')}
  const target=cur,dim=target?target.dim||'2d':$('#dim').value;busy=true;ctl=new AbortController();
  const lockIds=['#games','#del','#undo','#polish','#fix','#dim','#mode','#genre','#plan','#planBtn','#testBtn'];lockIds.forEach(i=>$(i).disabled=true);$('#make').textContent='■ 취소';
  const plan=preset||planOnly?'':$('#plan').value.trim();
@@ -84,7 +84,7 @@ async function make(preset,planOnly){
  let lock;try{lock=await navigator.wakeLock?.request('screen')}catch{}
  let msg,planned=false;
  try{
-  const opts={fixes:+load('fixes','2'),plan,genre:$('#genre').value,planModel:load('planModel',''),key,model:load('model','openrouter/free'),fallback:load('fallback','openrouter/free'),signal:ctl.signal,
+  const opts={fixes:+load('fixes','2'),plan,genre:$('#genre').value,planModel:SERVER?'':load('planModel',''),key,model:SERVER?$('#pick').value:load('model','openrouter/free'),fallback:SERVER?'':load('fallback','openrouter/free'),signal:ctl.signal,
    notice:t=>{phase=t;chars=0;tick()},usage:(t,c)=>{tokens+=t;cost+=c;const u=load('usage',{t:0,c:0});save('usage',{t:u.t+t,c:u.c+c})},
    step:t=>{phase=t;chars=0;stepAt(stepOf(t));tick()},progress:(n,m)=>{chars=n;used=m||used}};
   if(planOnly){phase='기획 중';stepAt(0);tick();const text=await makePlan(req,target?.code,opts);
@@ -183,6 +183,39 @@ if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch((
  document.getElementById('logout').onclick=()=>{localStorage.removeItem('session');document.getElementById('dlg').close();document.getElementById('view').srcdoc='';lock(true);auth()};
  lock(true);
  setTimeout(()=>{if(get('session')&&get('account'))lock(false);else if(get('onboarded'))auth();else onboard(0)},1500);
+})();
+</script>
+<script>
+// 개발자 메뉴: 이미 API 키가 있는 기기이거나, 상단 로고를 7번 누른 기기에서만 표시 (화면 정리용이며 보안 기능 아님)
+(()=>{const d=document.getElementById('dev');let taps=0,last=0;
+ const on=()=>{localStorage.setItem('dev','1');d.hidden=false};
+ let key='';try{key=JSON.parse(localStorage.getItem('key'))||''}catch{}
+ if(key||localStorage.getItem('dev'))on();
+ document.querySelector('header').addEventListener('click',e=>{if(e.target.closest('button'))return;taps=Date.now()-last<1000?taps+1:1;last=Date.now();if(taps==7){on();document.getElementById('status').textContent='개발자 메뉴를 켰어요.'}});
+ document.getElementById('close').onclick=()=>document.getElementById('dlg').close();
+})();
+</script>
+<style>
+.bar{display:flex;align-items:flex-end;gap:6px;background:#fff;border-radius:30px;padding:8px}.bar button{width:44px;height:44px;flex:none;padding:0;border:0;border-radius:50%;background:none;color:#111;font-size:22px}
+.bar textarea{min-height:44px;height:44px;border:0;background:none;color:#111;resize:none;flex:1;min-width:0;padding:10px 4px}
+.bar #make{background:#ffbd3f;font-size:0}.bar #make::after{content:'↑';font-size:24px}.bar #make.busy::after{content:'■';font-size:18px}
+</style><script>
+// 채팅 입력창 모양과 모델 선택
+(()=>{const q=s=>document.querySelector(s),make=(t,a={})=>Object.assign(document.createElement(t),a);
+ const prompt=q('#prompt'),send=q('#make'),bar=make('div',{className:'bar'}),plus=make('button',{textContent:'+',ariaLabel:'옵션'}),mic=make('button',{textContent:'🎤',ariaLabel:'음성 입력'});
+ prompt.before(bar);bar.append(plus,prompt,mic,send);prompt.placeholder='mango1에게 만들 게임을 말해 보세요';
+ const extra=make('div',{hidden:true});extra.style.cssText='display:grid;gap:10px';bar.after(extra);extra.append(q('#dim').parentElement,q('#genre'),q('#planBtn'),q('#ex'));plus.onclick=()=>extra.hidden=!extra.hidden;
+ const help=make('button',{textContent:'무엇을 할 수 있나요?'});help.onclick=()=>q('#status').textContent='2D·3D 게임을 만들고, 고치고, 시험해요. + 를 누르면 장르와 방식을 고를 수 있어요.';extra.after(help);
+ const Rec=window.SpeechRecognition||window.webkitSpeechRecognition;mic.hidden=!Rec;
+ mic.onclick=()=>{const r=new Rec();r.lang='ko-KR';r.onresult=e=>{prompt.value+=e.results[0][0].transcript;prompt.dispatchEvent(new Event('input'))};r.onerror=()=>q('#status').textContent='음성을 듣지 못했어요.';r.start()};
+ const sync=()=>{send.classList.toggle('busy',send.textContent.startsWith('■'));send.ariaLabel=send.textContent};new MutationObserver(sync).observe(send,{childList:true});sync();
+ if(!SERVER)return;
+ const pick=make('select',{id:'pick',ariaLabel:'모델'});bar.before(pick);
+ fetch(SERVER.replace(/\/$/,'')+'/models').then(r=>r.json()).then(list=>{pick.replaceChildren(...list.map(m=>new Option(m.name,m.id)));const saved=localStorage.getItem('pick');if(list.some(m=>m.id==saved))pick.value=saved}).catch(()=>q('#status').textContent='서버에서 모델 목록을 못 불러왔어요.');
+ pick.onchange=()=>localStorage.setItem('pick',pick.value);
+ // 서버를 쓰면 앱 안의 키·모델 입력은 숨김
+ const dev=q('#dev');[...dev.children].forEach(e=>{if(e.id!='ok')e.hidden=true});q('#ok').hidden=true;
+ const link=make('a',{href:'admin.html',textContent:'개발자 창 열기'});link.style.color='#ffbd3f';dev.append(link);
 })();
 </script>
 </body></html>

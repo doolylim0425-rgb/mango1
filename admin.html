@@ -1,0 +1,20 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>mango1 개발자</title>
+<style>body{font-family:system-ui;background:#10130f;color:#f5f6f2;max-width:480px;margin:auto;padding:16px}input,button{font:inherit;font-size:16px;width:100%;box-sizing:border-box;margin:4px 0;padding:11px;border-radius:10px;border:1px solid #fff3;background:#222a1f;color:inherit}.m{border:1px solid #fff2;border-radius:12px;padding:8px;margin:8px 0}</style>
+<h2>🛠 개발자 창</h2><div id="login"><input id="pw" type="password" placeholder="개발자 비밀번호"><button id="in">들어가기</button></div>
+<div id="panel" hidden><p>OpenRouter API 키 <small id="has"></small></p><input id="key" type="password" placeholder="새 키를 넣을 때만 입력">
+<p>허용할 모델 (보일 이름 / 모델 ID)</p><div id="list"></div><button id="add">+ 모델 추가</button>
+<p>한 사람 하루 요청 수</p><input id="per" type="number"><p>전체 하루 요청 수</p><input id="total" type="number"><button id="save">저장</button></div>
+<p id="msg"></p><script src="config.js"></script><script>
+const $=s=>document.querySelector(s),say=t=>$('#msg').textContent=t;
+function row(m={}){const d=document.createElement('div');d.className='m';d.dataset.id=m.id||'';
+ d.innerHTML='<input placeholder="보일 이름 (예: 망고 프로)"><input placeholder="모델 ID" autocapitalize="off"><button>삭제</button>';
+ const[n,i]=d.querySelectorAll('input');n.value=m.name||'';i.value=m.model||'';d.querySelector('button').onclick=()=>d.remove();$('#list').append(d)}
+async function call(method,body){
+ if(!SERVER)return say('config.js에 서버 주소를 먼저 넣어 주세요.');
+ try{const r=await fetch(SERVER.replace(/\/$/,'')+'/admin',{method,headers:{Authorization:'Bearer '+encodeURIComponent($('#pw').value)},body:body&&JSON.stringify(body)}),j=await r.json();
+  if(!r.ok)return say(j.error.message);
+  $('#login').hidden=true;$('#panel').hidden=false;$('#list').textContent='';j.models.forEach(row);$('#per').value=j.perUser;$('#total').value=j.total;$('#has').textContent=j.hasKey?'(저장돼 있음)':'(없음)';$('#key').value='';say(method=='PUT'?'저장했어요.':'')}
+ catch{say('서버에 연결하지 못했어요.')}}
+$('#in').onclick=()=>call('GET');$('#add').onclick=()=>row();
+$('#save').onclick=()=>call('PUT',{key:$('#key').value,perUser:$('#per').value,total:$('#total').value,models:[...document.querySelectorAll('.m')].map(d=>{const[n,i]=d.querySelectorAll('input');return{id:d.dataset.id,name:n.value,model:i.value}})});
+</script>
