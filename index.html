@@ -15,8 +15,11 @@ iframe{width:100%;height:60vh;border:0;border-radius:10px;background:#fff}
 #status{font-size:14px;color:#aab2a5;min-height:20px}dialog{background:#171d15;color:inherit;border:1px solid #fff3;border-radius:16px;width:min(92vw,440px)}
 .steps{display:flex;gap:4px}.steps span{flex:1;text-align:center;font-size:12px;padding:6px 0;border-radius:8px;background:#222a1f;color:#7d857a}.steps span.on{background:#ffbd3f;color:#251900;font-weight:800}.steps span.done{color:#9fd88a}
 .tabs button.on{border-color:#ffbd3f;color:#ffbd3f}#code{font:13px ui-monospace,monospace;min-height:55vh;white-space:pre;overflow:auto}.item{border:1px solid #fff2;border-radius:10px;padding:8px;display:grid;gap:6px}[hidden]{display:none!important}#stage.full .pane:not(#gamePane){display:none}
+#gate{position:fixed;inset:0;z-index:20;background:#10130f;display:flex;align-items:center;justify-content:center;padding:24px;overflow:auto;text-align:center}
+#gate>div{width:min(100%,360px);display:grid;gap:12px;margin:auto}#gate .big{font-size:72px}#gate p{margin:0;color:#aab2a5;line-height:1.6}
 </style></head><body>
 <div id="boot" style="color:#ff8a80;padding:0 16px"></div><script>addEventListener("error",e=>{document.getElementById("boot").textContent="오류: "+(e.message||"파일을 못 불러옴 "+(e.target.src||""))},true)</script>
+<div id="gate"><div><div class="big">🥭</div><h1>mango1</h1><p>말하면 게임이 되는 곳</p></div></div>
 <header>🥭 mango1 <button id="set" style="width:auto">⚙ 설정</button></header>
 <main><section>
 <select id="games" aria-label="내 게임"></select>
@@ -47,7 +50,7 @@ iframe{width:100%;height:60vh;border:0;border-radius:10px;background:#fff}
 <p>대체 모델 (실패할 때 사용, 유료 모델을 적으면 요금 발생)</p><input id="fallback">
 <p id="usage"></p><button class="p" id="ok">저장</button><p></p>
 <div class="row"><button id="backup">백업</button><button id="restore">복원</button></div><p></p>
-<button id="test3d">3D 작동 확인 (AI 사용 안 함)</button><input id="file" type="file" accept=".json,application/json" hidden></dialog>
+<button id="test3d">3D 작동 확인 (AI 사용 안 함)</button><p></p><button id="logout">로그아웃</button><input id="file" type="file" accept=".json,application/json" hidden></dialog>
 <script src="engine3d.js"></script><script src="check.js"></script><script src="ai.js"></script>
 <script>
 const $=s=>document.querySelector(s);
@@ -151,4 +154,35 @@ const SAMPLE='<!doctype html><html><head><!--MANGO3D--></head><body><script>cons
 $('#test3d').onclick=()=>{$('#dlg').close();$('#fix').hidden=true;$('#view').srcdoc=playable(SAMPLE);$('#stage').scrollIntoView();status('끌면 달리고 탭하면 점프해요. 잠시 뒤 로봇 모델이 나와야 해요.')};
 show();
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
-</script></body></html>
+</script><script>
+(()=>{
+ const gate=document.getElementById('gate'),box=gate.firstElementChild,rest=()=>document.querySelectorAll('header,main');
+ const get=k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}},set=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}};
+ const lock=on=>{gate.hidden=!on;rest().forEach(e=>e.inert=on)};
+ const page=h=>{box.innerHTML=h};
+ const slides=[['💬','말로 만드는 게임','만들고 싶은 게임을 적으면 AI가 코드를 써 줘요.'],['🧪','시험하고 고치기','자동으로 눌러 보고 오류가 있으면 고쳐요.'],['📱','어디서나 플레이','2D와 3D 게임을 폰과 PC에서 즐겨요.']];
+ function onboard(i){const[a,b,c]=slides[i];page(`<div class="big">${a}</div><h2>${b}</h2><p>${c}</p><p>${slides.map((_,n)=>n==i?'●':'○').join(' ')}</p><button class="p" id="go">${i<2?'다음':'시작하기'}</button><button id="skip">건너뛰기</button>`);
+  const done=()=>{set('onboarded',1);auth()};
+  box.querySelector('#go').onclick=()=>i<2?onboard(i+1):done();box.querySelector('#skip').onclick=done}
+ const hex=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
+ async function hash(pw,salt){const e=new TextEncoder(),k=await crypto.subtle.importKey('raw',e.encode(pw),'PBKDF2',false,['deriveBits']);
+  return hex(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:e.encode(salt),iterations:100000},k,256))}
+ function auth(){
+  const user=get('account'),join=!user;
+  page(`<div class="big">🥭</div><h2>${join?'회원가입':'로그인'}</h2><input id="uid" placeholder="아이디" autocapitalize="off" autocomplete="username"><input id="pw" type="password" placeholder="비밀번호 (6자 이상)" autocomplete="${join?'new':'current'}-password">${join?'<input id="pw2" type="password" placeholder="비밀번호 확인" autocomplete="new-password">':''}<p id="msg" role="alert"></p><button class="p" id="go">${join?'가입하고 시작':'로그인'}</button>${join?'':'<button id="reset">비밀번호를 잊었어요</button>'}<p><small>계정은 이 기기에만 저장돼요.</small></p>`);
+  const q=i=>box.querySelector(i),say=t=>q('#msg').textContent=t;
+  const submit=async()=>{const id=q('#uid').value.trim(),pw=q('#pw').value;
+   if(!id||pw.length<6)return say('아이디와 6자 이상의 비밀번호를 입력해 주세요.');
+   if(join){if(pw!==q('#pw2').value)return say('비밀번호가 서로 달라요.');const salt=hex(crypto.getRandomValues(new Uint8Array(16)));
+    if(!set('account',{id,salt,hash:await hash(pw,salt)}))return say('이 브라우저에 저장할 수 없어요.')}
+   else if(id!==user.id||await hash(pw,user.salt)!==user.hash)return say('아이디 또는 비밀번호가 달라요.');
+   set('session',1);lock(false)};
+  q('#go').onclick=submit;box.querySelectorAll('input').forEach(i=>i.onkeydown=e=>{if(e.key=='Enter')submit()});
+  let armed=false;if(!join)q('#reset').onclick=()=>{if(!armed){armed=true;return say('한 번 더 누르면 계정만 지우고 다시 가입해요. 게임은 남아요.')}localStorage.removeItem('account');auth()}
+ }
+ document.getElementById('logout').onclick=()=>{localStorage.removeItem('session');document.getElementById('dlg').close();document.getElementById('view').srcdoc='';lock(true);auth()};
+ lock(true);
+ setTimeout(()=>{if(get('session')&&get('account'))lock(false);else if(get('onboarded'))auth();else onboard(0)},1500);
+})();
+</script>
+</body></html>
