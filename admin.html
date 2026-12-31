@@ -4,7 +4,7 @@
 <div id="panel" hidden><p>OpenRouter API 키 <small id="has"></small></p><input id="key" type="password" placeholder="새 키를 넣을 때만 입력">
 <h3>🎮 망고 코드 모델</h3><p>보일 이름 / 모델 ID</p><div id="list"></div><button id="add">+ 코드 모델 추가</button>
 <h3>💬 망고 채팅 모델</h3><div id="clist"></div><button id="cadd">+ 채팅 모델 추가</button>
-<p>망고 코드: 한 사람 하루 요청 수</p><input id="per" type="number"><p>망고 코드: 전체 하루 요청 수</p><input id="total" type="number"><p>망고 채팅: 한 사람 하루 요청 수</p><input id="cper" type="number"><p>망고 채팅: 전체 하루 요청 수</p><input id="ctotal" type="number"><button id="save">저장</button></div>
+<p>망고 코드: 한 사람 하루 요청 수</p><input id="per" type="number"><p>망고 코드: 전체 하루 요청 수</p><input id="total" type="number"><p>망고 채팅: 한 사람 하루 요청 수</p><input id="cper" type="number"><p>망고 채팅: 전체 하루 요청 수</p><input id="ctotal" type="number"><h3>🎨 망고 image</h3><p>Cloudflare 무료 그림 AI를 써요. 키는 필요 없어요.</p><p>한 사람 하루 그림 수</p><input id="iper" type="number"><p>전체 하루 그림 수</p><input id="itotal" type="number"><button id="save">저장</button></div>
 <p id="msg"></p><script src="config.js"></script><script>
 const $=s=>document.querySelector(s),say=t=>$('#msg').textContent=t;
 function row(m={},box='#list'){const d=document.createElement('div');d.className='m';d.dataset.id=m.id||'';
@@ -15,8 +15,8 @@ async function call(method,body){
  if(!SERVER)return say('config.js에 서버 주소를 먼저 넣어 주세요.');
  try{const r=await fetch(SERVER.replace(/\/$/,'')+'/admin',{method,headers:{Authorization:'Bearer '+encodeURIComponent($('#pw').value)},body:body&&JSON.stringify(body)}),j=await r.json();
   if(!r.ok)return say(j.error.message);
-  $('#login').hidden=true;$('#panel').hidden=false;$('#list').textContent='';$('#clist').textContent='';j.models.forEach(m=>row(m));(j.chatModels||[]).forEach(m=>row(m,'#clist'));$('#per').value=j.perUser;$('#total').value=j.total;$('#cper').value=j.chatPerUser??'';$('#ctotal').value=j.chatTotal??'';$('#has').textContent=j.hasKey?'(저장돼 있음)':'(없음)';$('#key').value='';say(method=='PUT'?'저장했어요.':'')}
+  $('#login').hidden=true;$('#panel').hidden=false;$('#list').textContent='';$('#clist').textContent='';j.models.forEach(m=>row(m));(j.chatModels||[]).forEach(m=>row(m,'#clist'));$('#per').value=j.perUser;$('#total').value=j.total;$('#cper').value=j.chatPerUser??'';$('#ctotal').value=j.chatTotal??'';$('#has').textContent=j.hasKey?'(저장돼 있음)':'(없음)';$('#key').value='';$('#iper').value=j.imgPer??'';$('#itotal').value=j.imgTotal??'';say(method=='PUT'?'저장했어요.':'')}
  catch{say('서버에 연결하지 못했어요.')}}
 $('#in').onclick=()=>call('GET');$('#add').onclick=()=>row();$('#cadd').onclick=()=>row({},'#clist');
-$('#save').onclick=()=>call('PUT',{key:$('#key').value,perUser:$('#per').value,total:$('#total').value,chatPerUser:$('#cper').value||null,chatTotal:$('#ctotal').value||null,models:read('#list'),chatModels:read('#clist')});
+$('#save').onclick=()=>call('PUT',{imgPer:$('#iper').value||null,imgTotal:$('#itotal').value||null,key:$('#key').value,perUser:$('#per').value,total:$('#total').value,chatPerUser:$('#cper').value||null,chatTotal:$('#ctotal').value||null,models:read('#list'),chatModels:read('#clist')});
 </script>
