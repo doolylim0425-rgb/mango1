@@ -3,7 +3,7 @@
 <h2>🛠 개발자 창</h2><div id="login"><input id="pw" type="password" placeholder="개발자 비밀번호"><button id="in">들어가기</button></div>
 <div id="panel" hidden><p>OpenRouter API 키 <small id="has"></small></p><input id="key" type="password" placeholder="새 키를 넣을 때만 입력">
 <p>허용할 모델 (보일 이름 / 모델 ID)</p><div id="list"></div><button id="add">+ 모델 추가</button>
-<p>한 사람 하루 요청 수</p><input id="per" type="number"><p>전체 하루 요청 수</p><input id="total" type="number"><button id="save">저장</button></div>
+<p>망고 코드: 한 사람 하루 요청 수</p><input id="per" type="number"><p>망고 코드: 전체 하루 요청 수</p><input id="total" type="number"><p>망고 채팅: 한 사람 하루 요청 수</p><input id="cper" type="number"><p>망고 채팅: 전체 하루 요청 수</p><input id="ctotal" type="number"><button id="save">저장</button></div>
 <p id="msg"></p><script src="config.js"></script><script>
 const $=s=>document.querySelector(s),say=t=>$('#msg').textContent=t;
 function row(m={}){const d=document.createElement('div');d.className='m';d.dataset.id=m.id||'';
@@ -13,8 +13,8 @@ async function call(method,body){
  if(!SERVER)return say('config.js에 서버 주소를 먼저 넣어 주세요.');
  try{const r=await fetch(SERVER.replace(/\/$/,'')+'/admin',{method,headers:{Authorization:'Bearer '+encodeURIComponent($('#pw').value)},body:body&&JSON.stringify(body)}),j=await r.json();
   if(!r.ok)return say(j.error.message);
-  $('#login').hidden=true;$('#panel').hidden=false;$('#list').textContent='';j.models.forEach(row);$('#per').value=j.perUser;$('#total').value=j.total;$('#has').textContent=j.hasKey?'(저장돼 있음)':'(없음)';$('#key').value='';say(method=='PUT'?'저장했어요.':'')}
+  $('#login').hidden=true;$('#panel').hidden=false;$('#list').textContent='';j.models.forEach(row);$('#per').value=j.perUser;$('#total').value=j.total;$('#cper').value=j.chatPerUser??'';$('#ctotal').value=j.chatTotal??'';$('#has').textContent=j.hasKey?'(저장돼 있음)':'(없음)';$('#key').value='';say(method=='PUT'?'저장했어요.':'')}
  catch{say('서버에 연결하지 못했어요.')}}
 $('#in').onclick=()=>call('GET');$('#add').onclick=()=>row();
-$('#save').onclick=()=>call('PUT',{key:$('#key').value,perUser:$('#per').value,total:$('#total').value,models:[...document.querySelectorAll('.m')].map(d=>{const[n,i]=d.querySelectorAll('input');return{id:d.dataset.id,name:n.value,model:i.value}})});
+$('#save').onclick=()=>call('PUT',{key:$('#key').value,perUser:$('#per').value,total:$('#total').value,chatPerUser:$('#cper').value||null,chatTotal:$('#ctotal').value||null,models:[...document.querySelectorAll('.m')].map(d=>{const[n,i]=d.querySelectorAll('input');return{id:d.dataset.id,name:n.value,model:i.value}})});
 </script>
