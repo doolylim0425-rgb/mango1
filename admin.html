@@ -19,4 +19,10 @@ async function call(method,body){
  catch{say('서버에 연결하지 못했어요.')}}
 $('#in').onclick=()=>call('GET');$('#add').onclick=()=>row();$('#cadd').onclick=()=>row({},'#clist');
 $('#save').onclick=()=>call('PUT',{imgPer:$('#iper').value||null,imgTotal:$('#itotal').value||null,key:$('#key').value,perUser:$('#per').value,total:$('#total').value,chatPerUser:$('#cper').value||null,chatTotal:$('#ctotal').value||null,models:read('#list'),chatModels:read('#clist')});
+// 게시된 게임 관리 (비밀번호를 넣은 뒤 눌러 주세요)
+const box=document.createElement('div'),btn=document.createElement('button');btn.textContent='게시된 게임 관리';$('#panel').append(btn,box);
+btn.onclick=async()=>{const api=SERVER.replace(/\/$/,'');const list=await(await fetch(api+'/games')).json();box.textContent=list.length?'':'게시된 게임이 없어요.';
+ for(const g of list){const b=document.createElement('button');b.textContent=`삭제: ${g.title} (${g.nick}, 신고 ${g.reports})`;let armed=false;
+  b.onclick=async()=>{if(!armed){armed=true;b.textContent='한 번 더 누르면 삭제';return}
+   const r=await fetch(api+'/games/'+g.id,{method:'DELETE',headers:{Authorization:'Bearer '+encodeURIComponent($('#pw').value)}});r.ok?b.remove():say('삭제하지 못했어요.')};box.append(b)}};
 </script>

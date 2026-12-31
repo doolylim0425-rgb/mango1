@@ -204,4 +204,5 @@ if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch((
 </script>
 <script>/* 홈 버튼: 저장된 옛 화면 대신 최신 유니버스 열기 */
 document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('a[href^="/universe/"]');if(a)a.href='/universe/?t='+Date.now()},true);</script>
+<script src="community.js"></script>
 </body></html>
