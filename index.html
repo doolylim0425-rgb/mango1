@@ -16,7 +16,8 @@ iframe{width:100%;height:60vh;border:0;border-radius:10px;background:#fff}
 .steps{display:flex;gap:4px}.steps span{flex:1;text-align:center;font-size:12px;padding:6px 0;border-radius:8px;background:#222a1f;color:#7d857a}.steps span.on{background:#ffbd3f;color:#251900;font-weight:800}.steps span.done{color:#9fd88a}
 .tabs button.on{border-color:#ffbd3f;color:#ffbd3f}#code{font:13px ui-monospace,monospace;min-height:55vh;white-space:pre;overflow:auto}.item{border:1px solid #fff2;border-radius:10px;padding:8px;display:grid;gap:6px}[hidden]{display:none!important}#stage.full .pane:not(#gamePane){display:none}
 #gate{position:fixed;inset:0;z-index:20;background:#10130f;display:flex;align-items:center;justify-content:center;padding:24px;overflow:auto;text-align:center}
-#gate>div{width:min(100%,360px);display:grid;gap:12px;margin:auto}#gate .big{font-size:72px}#gate p{margin:0;color:#aab2a5;line-height:1.6}
+#gate>div{width:min(100%,360px);display:grid;gap:12px;margin:auto}
+#learning{border:1px solid #ffffff22;border-radius:12px;padding:10px;background:#11170f}#learning summary{font-weight:800;cursor:pointer}#learning hr{border:0;border-top:1px solid #ffffff22;width:100%}.learn-item{padding:8px;border:1px solid #ffffff22;border-radius:8px;margin:6px 0}#learning pre{font-size:13px;overflow-wrap:anywhere}#gate .big{font-size:72px}#gate p{margin:0;color:#aab2a5;line-height:1.6}
 </style></head><body>
 <div id="boot" style="color:#ff8a80;padding:0 16px"></div><script>addEventListener("error",e=>{document.getElementById("boot").textContent="오류: "+(e.message||"파일을 못 불러옴 "+(e.target.src||""))},true)</script>
 <div id="gate"><div><div class="big">🥭</div><h1>mango1</h1><p>말하면 게임이 되는 곳</p></div></div>
@@ -26,6 +27,20 @@ iframe{width:100%;height:60vh;border:0;border-radius:10px;background:#fff}
 <div class="row"><select id="dim" aria-label="종류"><option value="2d">2D 게임</option><option value="3d">3D 게임</option></select><select id="mode" aria-label="방식"><option value="">빠르게</option><option value="1">꼼꼼히 (AI 3회)</option></select></div>
 <textarea id="prompt" placeholder="예: 야구선수를 키우는 게임. 훈련, 경기, 능력치가 있으면 좋겠어"></textarea>
 <select id="genre" aria-label="장르"><option value="">장르 자동</option><option value="baseball">야구 육성</option><option value="platform">플랫폼</option><option value="racing">레이싱</option></select>
+<details id="learning" open><summary>🧠 mango1 직접 학습실 · 고급</summary>
+<p id="learnCount">저장된 지식 0개</p><p><b>직접 가르치기</b></p>
+<input id="learnTitle" placeholder="기술 이름 (예: 3D 캐릭터 점프 물리)" />
+<input id="learnCategory" value="게임 프로그래밍" placeholder="분류" />
+<textarea id="learnContent" placeholder="작동 원리, 구현 방법, 주의사항을 자세히 가르쳐 주세요."></textarea>
+<textarea id="learnCode" placeholder="코드 예제 (선택)"></textarea>
+<input id="learnTags" placeholder="검색 태그 (예: three.js, physics, collision)" />
+<button class="p" id="learnSave">지식 가르치고 저장</button><div id="learnStatus" role="status"></div>
+<hr><p><b>실습 학습</b></p><input id="practiceTopic" placeholder="연습 주제 (예: 3D 적 AI와 길찾기)" />
+<button id="practiceStart">실습 과제 받기</button><div id="practiceStatus" role="status"></div>
+<div id="practiceTaskBox" hidden><pre id="practiceTask" style="white-space:pre-wrap"></pre><textarea id="practiceAnswer" placeholder="직접 작성한 코드 또는 풀이를 제출하세요."></textarea><button class="p" id="practiceSubmit">풀이 제출 및 AI 평가</button></div>
+<div id="practiceFeedbackBox" hidden><b>AI 멘토 피드백</b><pre id="practiceFeedback" style="white-space:pre-wrap"></pre></div>
+<div class="row"><button id="learnExport">학습 백업</button><button id="learnImport">학습 복원</button></div><input id="learnFile" type="file" accept=".json,application/json" hidden />
+<div id="learnList"></div></details>
 <button id="planBtn">📋 기획서 먼저 보기</button>
 <textarea id="plan" aria-label="기획서" style="min-height:220px" hidden></textarea>
 <div class="row" id="ex"><button>점프</button><button>슈팅</button><button>키우기</button></div>
@@ -51,7 +66,7 @@ iframe{width:100%;height:60vh;border:0;border-radius:10px;background:#fff}
 <p id="usage"></p><button class="p" id="ok">저장</button></div><p></p><button id="close">닫기</button><p></p>
 <div class="row"><button id="backup">백업</button><button id="restore">복원</button></div><p></p>
 <button id="test3d">3D 작동 확인 (AI 사용 안 함)</button><p></p><button id="logout">로그아웃</button><input id="file" type="file" accept=".json,application/json" hidden></dialog>
-<script src="config.js"></script><script src="engine3d.js"></script><script src="check.js"></script><script src="ai.js"></script>
+<script src="config.js"></script><script src="engine3d.js"></script><script src="check.js"></script><script src="ai.js"></script><script src="learning.js"></script>
 <script>
 const $=s=>document.querySelector(s);
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
