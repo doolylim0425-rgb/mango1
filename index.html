@@ -2,7 +2,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#111214"><meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon.png"><title>망고 코드</title>
-<script>try{if(!localStorage.getItem('session')||!localStorage.getItem('account'))location.replace('/universe/?next=/mango1/')}catch{}</script>
+<script>try{if(!localStorage.getItem('session')||!localStorage.getItem('account'))location.replace('/universe/?t='+Date.now()+'&next=/mango1/')}catch{}</script>
 
 <style>
 *{box-sizing:border-box}body{margin:0;background:#10130f;color:#f5f6f2;font-family:system-ui,sans-serif;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
@@ -165,7 +165,7 @@ if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch((
 (()=>{const q=i=>document.getElementById(i),dlg=q('dlg'),close=q('close');
  // 누구나 쓰는 설정은 개발자 영역 밖으로
  const box=document.createElement('div');box.style.cssText='display:grid;gap:10px';box.append(q('logout'),q('file'),q('backup').parentElement,q('test3d'));dlg.insertBefore(box,close);
- q('logout').onclick=()=>{localStorage.removeItem('session');location.href='/universe/'};
+ q('logout').onclick=()=>{localStorage.removeItem('session');location.href='/universe/?t='+Date.now()};
  const a=Object.assign(document.createElement('a'),{href:'/universe/',innerHTML:'<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg>',ariaLabel:'유니버스로',className:'ib'});a.style.cssText='margin-left:auto;margin-right:10px;text-decoration:none';q('set').before(a);
 })();
 </script>
@@ -202,4 +202,6 @@ if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch((
  const link=make('a',{href:'admin.html',textContent:'개발자 창 열기'});link.style.color='#ffbd3f';dev.append(link);
 })();
 </script>
+<script>/* 홈 버튼: 저장된 옛 화면 대신 최신 유니버스 열기 */
+document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('a[href^="/universe/"]');if(a)a.href='/universe/?t='+Date.now()},true);</script>
 </body></html>
